@@ -1,7 +1,14 @@
+import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/foundation.dart';
 
 class WhatsAppService {
+  /// Müşteriye giden mesajlarda sayılar TÜRKÇE yazılır (virgül; para binlik noktalı): `12,50 kg` · `1.234,56 ₺`.
+  /// (Uygulama ekranları ve `toplu_mesaj_servisi` yem satırları da virgüllü; aynı mesajda karışmasın.)
+  static final _paraBicim = NumberFormat('#,##0.00', 'tr_TR');
+  static String _kg(double v) => v.toStringAsFixed(2).replaceAll('.', ',');
+  static String _para(double v) => _paraBicim.format(v);
+
   static Future<bool> sendToWhatsApp(String phone, String message) async {
     try {
       debugPrint('📱 WhatsApp gönderimi başlıyor...');
@@ -123,9 +130,9 @@ Sayın $cariAd,
 
 Süt bilgileriniz aşağıdaki gibidir:
 
-📊 *Günlük Toplam:* ${gunlukToplam.toStringAsFixed(2)} kg
-📊 *Haftalık Toplam:* ${haftalikToplam.toStringAsFixed(2)} kg  
-📊 *Aylık Toplam:* ${aylikToplam.toStringAsFixed(2)} kg
+📊 *Günlük Toplam:* ${_kg(gunlukToplam)} kg
+📊 *Haftalık Toplam:* ${_kg(haftalikToplam)} kg  
+📊 *Aylık Toplam:* ${_kg(aylikToplam)} kg
 
 Teşekkür ederiz.
 *Süt Yem Takip Sistemi*''';
@@ -144,7 +151,7 @@ Sayın $cariAd,
 
 Yem bilgileriniz aşağıdaki gibidir:
 
-🌾 *Toplam Yem:* ${toplamYem.toStringAsFixed(2)} kg
+🌾 *Toplam Yem:* ${_kg(toplamYem)} kg
 
 ${yemDetay.isEmpty ? 'Henüz yem kaydı bulunmuyor' : 'Yem Detayları:\n$yemDetay'}
 
@@ -164,7 +171,7 @@ Sayın $cariAd,
 
 $donem dönemine ait ödemeniz bulunmaktadır:
 
-💰 *Tutar:* ${tutar.toStringAsFixed(2)} ₺
+💰 *Tutar:* ${_para(tutar)} ₺
 
 Lütfen ödemenizi en kısa sürede gerçekleştiriniz.
 
@@ -193,16 +200,16 @@ Teşekkür ederiz.
     final durumSatiri = kapaliMi
         ? '✅ *Hesabınız kapalı, borç/alacak yok.*'
         : (alacakliMi
-            ? '💰 *Alacaklısınız:* ${kalanBorc.abs().toStringAsFixed(2)} ₺ (tarafınıza ödenecek)'
-            : '📌 *Borçlusunuz:* ${kalanBorc.abs().toStringAsFixed(2)} ₺ (sizden tahsil edilecek)');
+            ? '💰 *Alacaklısınız:* ${_para(kalanBorc.abs())} ₺ (tarafınıza ödenecek)'
+            : '📌 *Borçlusunuz:* ${_para(kalanBorc.abs())} ₺ (sizden tahsil edilecek)');
 
     final satirlar = <String>[
-      '🥛 *Süt (Alacak):* ${sutKg.toStringAsFixed(2)} kg × ${fiyatDegisti ? 'ort. ' : ''}${sutFiyat.toStringAsFixed(2)} ₺ = ${sutTutar.toStringAsFixed(2)} ₺',
+      '🥛 *Süt (Alacak):* ${_kg(sutKg)} kg × ${fiyatDegisti ? 'ort. ' : ''}${_para(sutFiyat)} ₺ = ${_para(sutTutar)} ₺',
       if (yemKg > 0 || yemTutar > 0)
-        '🌾 *Yem (Borç):* ${yemKg.toStringAsFixed(2)} kg = ${yemTutar.toStringAsFixed(2)} ₺',
-      if (odeme > 0) '💵 *Size Ödenen:* ${odeme.toStringAsFixed(2)} ₺',
-      if (tahsilat > 0) '🧾 *Sizden Alınan:* ${tahsilat.toStringAsFixed(2)} ₺',
-      '📊 *Bu Ay Net:* ${buAyNet.toStringAsFixed(2)} ₺',
+        '🌾 *Yem (Borç):* ${_kg(yemKg)} kg = ${_para(yemTutar)} ₺',
+      if (odeme > 0) '💵 *Size Ödenen:* ${_para(odeme)} ₺',
+      if (tahsilat > 0) '🧾 *Sizden Alınan:* ${_para(tahsilat)} ₺',
+      '📊 *Bu Ay Net:* ${_para(buAyNet)} ₺',
     ];
 
     return '''

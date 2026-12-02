@@ -102,11 +102,29 @@ void main() {
       tahsilat: 40,
       kalanBorc: 343,
     );
-    expect(m, contains('38.00 kg × 18.50 ₺ = 703.00 ₺'));
-    expect(m, contains('*Yem (Borç):* 25.00 kg = 300.00 ₺'));
-    expect(m, contains('*Size Ödenen:* 100.00 ₺'));
-    expect(m, contains('*Sizden Alınan:* 40.00 ₺'));
-    expect(m, contains('*Bu Ay Net:* 343.00 ₺'));
-    expect(m, contains('Alacaklısınız:* 343.00 ₺'));
+    expect(m, contains('38,00 kg × 18,50 ₺ = 703,00 ₺'));
+    expect(m, contains('*Yem (Borç):* 25,00 kg = 300,00 ₺'));
+    expect(m, contains('*Size Ödenen:* 100,00 ₺'));
+    expect(m, contains('*Sizden Alınan:* 40,00 ₺'));
+    expect(m, contains('*Bu Ay Net:* 343,00 ₺'));
+    expect(m, contains('Alacaklısınız:* 343,00 ₺'));
+  });
+
+  test('WhatsApp mesajı: 1000 ₺ üstü tutarlar Türkçe binlik noktalı (1.234,50 ₺), kg virgüllü', () {
+    final m = WhatsAppService.createHesapOzetiMessage(
+      cariAd: 'Ali Yılmaz',
+      ayAdi: 'Mayıs 2026',
+      sutKg: 1250.5,
+      sutFiyat: 18.5,
+      sutTutar: 23134.25,
+      yemKg: 100,
+      yemTutar: 21899.75,
+      kalanBorc: 1234.5,
+    );
+    expect(m, contains('1250,50 kg × 18,50 ₺ = 23.134,25 ₺'));
+    expect(m, contains('*Yem (Borç):* 100,00 kg = 21.899,75 ₺'));
+    expect(m, contains('*Bu Ay Net:* 1.234,50 ₺'));
+    expect(m, contains('Alacaklısınız:* 1.234,50 ₺'));
+    expect(m, isNot(contains('1234.50')), reason: 'noktalı ondalık kalmamalı');
   });
 }

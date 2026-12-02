@@ -73,7 +73,7 @@ class _SutFiyatEkraniState extends ConsumerState<SutFiyatEkrani> {
     for (final cari in _cariler) {
       final f = _fiyatlar[cari.id!]!;
       _controllers[cari.id!] = TextEditingController(
-        text: f.sutFiyat > 0 ? f.sutFiyat.toStringAsFixed(2) : '',
+        text: f.sutFiyat > 0 ? fiyatGoster(f.sutFiyat) : '',
       );
     }
 
@@ -247,12 +247,13 @@ class _SutFiyatEkraniState extends ConsumerState<SutFiyatEkrani> {
     setState(() {
       _topluHata = null;
       for (final c in _controllers.values) {
-        c.text = fiyat.toStringAsFixed(2);
+        c.text = fiyatGoster(fiyat);
       }
     });
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('${_cariler.length} cariye ${fiyat.toStringAsFixed(2)} ₺ yazıldı. Kaydetmeyi unutmayın.'),
+      content: Text('${_cariler.length} cariye ${fiyatGoster(fiyat)} ₺ yazıldı. Kaydetmeyi unutmayın.'),
       duration: const Duration(seconds: 6),
+      persist: false,
       action: SnackBarAction(label: 'KAYDET', onPressed: _kaydet),
     ));
   }
@@ -404,7 +405,7 @@ class _SutFiyatEkraniState extends ConsumerState<SutFiyatEkrani> {
               controller: ctrl,
               textAlign: TextAlign.center,
               decoration: InputDecoration(
-                hintText: oncekiFiyat > 0 ? oncekiFiyat.toStringAsFixed(2) : '0.00',
+                hintText: oncekiFiyat > 0 ? fiyatGoster(oncekiFiyat) : '0,00',
                 hintStyle: TextStyle(color: Colors.grey[400], fontSize: 13),
                 suffixText: '₺',
                 contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),

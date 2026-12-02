@@ -243,9 +243,10 @@ void main() {
     final h = e.hareketler.single;
     expect(h.tutar, 370.35);
     // Açıklamada gösterilen kg × fiyat, gösterilen tutarla aynı olmalı.
-    final m = RegExp(r'^([\d.]+) kg × ([\d.]+)').firstMatch(h.aciklama!)!;
-    final gosterilenKg = double.parse(m.group(1)!);
-    final gosterilenFiyat = double.parse(m.group(2)!);
+    final m = RegExp(r'^([\d,]+) kg × ([\d,]+)').firstMatch(h.aciklama!)!;
+    // Ekran metni Türkçe virgüllü; sayıya sayiCoz ile (giriş kutusuyla aynı yol) çevrilir.
+    final gosterilenKg = sayiCoz(m.group(1)!)!;
+    final gosterilenFiyat = sayiCoz(m.group(2)!)!;
     expect(kurusaYuvarla(gosterilenKg * gosterilenFiyat), h.tutar,
         reason: 'Ekranda "${h.aciklama}" yazıyor ama tutar ${h.tutar}');
   });

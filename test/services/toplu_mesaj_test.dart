@@ -95,7 +95,7 @@ void main() {
     ], urunler);
     expect(r.toplam, 42.5);
     expect(r.detay, contains('02.11.2026: Tavuk Yemi: 10 kg, Gübre: 3 çuval'));
-    expect(r.detay, contains('01.11.2026: Süt Yemi: 25 kg, B. Başlangıç: 5 kg, B. Büyütme: 2.5 kg'));
+    expect(r.detay, contains('01.11.2026: Süt Yemi: 25 kg, B. Başlangıç: 5 kg, B. Büyütme: 2,5 kg'));
     expect(r.detay, contains('02.11.2026: Tavuk Yemi: 10 kg'));
   });
 

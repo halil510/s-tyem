@@ -90,7 +90,7 @@ class _YemFiyatEkraniState extends ConsumerState<YemFiyatEkrani> {
       _controllers[cari.id!] = {
         for (final u in urunler)
           u.id!: TextEditingController(
-            text: (fiyatlar[cari.id!]?[u.id!] ?? 0) > 0 ? fiyatlar[cari.id!]![u.id!]!.toStringAsFixed(2) : '',
+            text: (fiyatlar[cari.id!]?[u.id!] ?? 0) > 0 ? fiyatGoster(fiyatlar[cari.id!]![u.id!]!) : '',
           ),
       };
     }
@@ -130,7 +130,7 @@ class _YemFiyatEkraniState extends ConsumerState<YemFiyatEkrani> {
     if (text.trim().isEmpty) return mevcut;
     // Ekranda 2 haneye yuvarlı gösterilen değer dokunulmadıysa gerçek değer korunur
     // (12,345 ₺ "12.35" görünür; kullanıcı değiştirmeden kaydedince fiyat değişmesin).
-    if (mevcut > 0 && text.trim() == mevcut.toStringAsFixed(2)) return mevcut;
+    if (fiyatKutusuDokunulmadi(text, mevcut)) return mevcut;
     return sayiCoz(text) ?? mevcut;
   }
 
@@ -310,13 +310,14 @@ class _YemFiyatEkraniState extends ConsumerState<YemFiyatEkrani> {
     setState(() {
       _topluHata = null;
       for (final alanlar in _controllers.values) {
-        alanlar[urunId]?.text = fiyat.toStringAsFixed(2);
+        alanlar[urunId]?.text = fiyatGoster(fiyat);
       }
     });
     final ad = _urunler.firstWhere((u) => u.id == urunId).ad;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('${_cariler.length} cariye $ad: ${fiyat.toStringAsFixed(2)} ₺ yazıldı. Kaydetmeyi unutmayın.'),
+      content: Text('${_cariler.length} cariye $ad: ${fiyatGoster(fiyat)} ₺ yazıldı. Kaydetmeyi unutmayın.'),
       duration: const Duration(seconds: 6),
+      persist: false,
       action: SnackBarAction(label: 'KAYDET', onPressed: _kaydet),
     ));
   }

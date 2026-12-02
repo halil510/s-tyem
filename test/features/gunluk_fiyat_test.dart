@@ -56,7 +56,7 @@ void main() {
     ).future);
     expect(e.toplamSut, 1290); // 250 + 500 + 270 + 270
     final aciklamalar = e.hareketler.where((h) => h.tur == 'sut').map((h) => h.aciklama).toSet();
-    expect(aciklamalar, containsAll(['10 kg × 25.00 ₺', '20 kg × 25.00 ₺', '10 kg × 27.00 ₺']));
+    expect(aciklamalar, containsAll(['10 kg × 25,00 ₺', '20 kg × 25,00 ₺', '10 kg × 27,00 ₺']));
 
     final bakiyeler = await container.read(tumKalanBorclarProvider.future);
     expect(bakiyeler[ali], 1290, reason: 'Ödemeler sekmesi ekstreyle aynı');

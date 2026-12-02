@@ -339,7 +339,7 @@ void main() {
       final e = await c.read(cariEkstreProvider((cariId: ali, baslangic: null, bitis: null)).future);
       expect((e.bakiye, e.toplamYem, e.toplamYemKg), (bakiye, yemTutar, 25.0));
       expect(e.hareketler.where((h) => h.tur == 'yem').map((h) => h.aciklama),
-          containsAll(['Süt Yemi 25 kg × 12.00 ₺', 'Gübre 3 çuval × 450.50 ₺']));
+          containsAll(['Süt Yemi 25 kg × 12,00 ₺', 'Gübre 3 çuval × 450,50 ₺']));
       final o = (await c.read(aylikOzetProvider('2026-11').future))[ali]!;
       expect((o.yemKg, o.yemTutar, o.genelBakiye), (25.0, yemTutar, bakiye));
       final h = (await DonemServisi(db).hesapla('2026-11')).single;

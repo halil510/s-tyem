@@ -188,6 +188,7 @@ class _BluetoothCihazSecmeEkraniState extends State<BluetoothCihazSecmeEkrani> {
         SnackBar(
           content: Text(message),
           duration: const Duration(seconds: 5),
+          persist: false,
           action: SnackBarAction(
             label: 'Tamam',
             onPressed: () {

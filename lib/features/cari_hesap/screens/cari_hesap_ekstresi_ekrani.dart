@@ -248,6 +248,8 @@ class _CariHesapEkstresiEkraniState extends ConsumerState<CariHesapEkstresiEkran
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text('${_paraFormat.format(girdi.tutar)} ${tahsilatMi ? 'tahsilat' : 'ödeme'} kaydedildi'),
+      // FİŞ eylemi: Flutter action'lı SnackBar'ı varsayılan olarak kapatmaz (persist) → takılı kalıyordu.
+      persist: false,
       action: girdi.fisVer ? null : SnackBarAction(label: 'FİŞ', onPressed: () => _odemeFisiGoster(kayitId)),
     ));
     // Kayıt yapıldı; fiş hazırlanamasa bile kayıt geçerli (fiş sonradan hareket menüsünden verilebilir).

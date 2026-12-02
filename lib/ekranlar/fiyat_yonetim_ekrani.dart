@@ -146,7 +146,7 @@ class _FiyatYonetimEkraniState extends ConsumerState<FiyatYonetimEkrani>
               decoration: InputDecoration(
                 labelText: 'Birim Fiyat (₺/kg)',
                 hintText:
-                    (tur == 'sut' ? _guncelSut : _guncelYem).toStringAsFixed(2),
+                    fiyatGoster(tur == 'sut' ? _guncelSut : _guncelYem),
                 suffixText: '₺',
               ),
             ),
@@ -180,7 +180,7 @@ class _FiyatYonetimEkraniState extends ConsumerState<FiyatYonetimEkrani>
                 _yukle();
                 if (mounted)
                   _snack(
-                      '$ad fiyatı eklendi ₺${val.toStringAsFixed(2)}/kg', renk);
+                      '$ad fiyatı eklendi ₺${fiyatGoster(val)}/kg', renk);
               },
               child: const Text('Kaydet'),
             ),
@@ -309,7 +309,7 @@ class _FiyatYonetimEkraniState extends ConsumerState<FiyatYonetimEkrani>
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.bottomLeft,
-                      child: Text('₺${guncel.toStringAsFixed(2)}',
+                      child: Text('₺${fiyatGoster(guncel)}',
                           style: const TextStyle(
                               fontSize: 36,
                               fontWeight: FontWeight.w800,
@@ -403,7 +403,7 @@ class _FiyatYonetimEkraniState extends ConsumerState<FiyatYonetimEkrani>
                       Icon(ikon, color: isGuncel ? renk : C.metinUc, size: 20),
                 ),
                 title: Row(children: [
-                  Text('₺${f.birimFiyat.toStringAsFixed(2)}/kg',
+                  Text('₺${fiyatGoster(f.birimFiyat)}/kg',
                       style: TextStyle(
                           fontWeight: FontWeight.w700,
                           color: isGuncel ? renk : C.metinAna,

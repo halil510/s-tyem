@@ -1025,6 +1025,33 @@ Kullanıcı isteği: "Ödemeler ekranında ödeme ve tahsilat fişi yazdırma yo
 - APK: `build/app/outputs/flutter-apk/Sutyem-1.4.2+26.apk` (84.6 MB), com.sutyem.pro, versionCode 26 (+24/+25 ara sürümdü; +25 ayrıca: Aylık Hesaplama tutarları ₺1.234,56, Ödeme Yap/Tahsilat Al yazısı beyaz, Dönem kapanış saati yerel), imza TAMAM
   (SHA-256 9EB0EAF8…BDC6528D). Telefona `adb install -r` ile güncelleme olarak kuruldu (veri korundu). Şema/eşitleme değişmedi.
 
+### 2026-12-02 (akşam) — Ondalık ayırıcı virgül, fiyat kutuları, Terazi sekmeleri, SnackBar, WhatsApp · sürüm 1.4.2+28
+- Açık şikâyet KAPANDI: silinen süt kaydı Excel'de çıkmıyor (kullanıcı eklenmiş/silinmiş iki Excel'i karşılaştırdı;
+  sıfır satırı gören cari satırıydı). "Kaydı olmayan cariyi gizle" önerildi, onay GELMEDİ → yapılmadı.
+- `sayiGoster` artık VİRGÜL verir (`12,5 kg`; eskiden `12.5`, giriş kutuları zaten virgüllüydü). `sayiGirdi` aynı. Etki: süt/yem
+  listeleri, cari detay, hızlı süt girişi, Fiyat Hesaplama, Dönem ekranı, ekstre açıklaması, `toplu_mesaj_servisi` (WhatsApp yem
+  satırı); `whatsapp_service.dart` da virgüllüye çevrildi (aşağıda).
+- YENİ `fiyatGoster` (2 hane, virgül) + `fiyatKutusuDokunulmadi(metin, mevcut)`: Süt/Yem Fiyatları ön dolgusu, "Tümüne uygula",
+  ipucu `0,00`, Fiyat Yönetimi etiketleri, ekstre "kg × fiyat" açıklaması. KRİTİK: Yem Fiyatları `_oku` "dokunulmadı mı?"
+  kararı eskiden METİN karşılaştırmasıydı (`text == toStringAsFixed(2)`); artık SAYISAL. (Metinle bırakılsaydı ön dolgu virgüle
+  dönünce her cari "değişti" sayılıp gereksiz fiyat satırı yazılırdı.) Süt Fiyatları zaten sayısal karşılaştırıyordu.
+- Terazi Bağlantısı: `TabBar` `isScrollable` + `TabAlignment.start` ("Bluetooth" kesikti).
+- "FİŞ" SnackBar takılı kalıyordu — GERÇEK nedeni: Flutter 3.47'de `persist = persist ?? action != null` (action'lı SnackBar
+  varsayılan kapanmaz). 6 action'lı SnackBar'a `persist: false` eklendi (ekstre FİŞ, Süt/Yem Fiyatları KAYDET, cari_listesi Tamam,
+  2 bluetooth). YENİ action'lı SnackBar yazarken `persist: false` + `duration` ver.
+- `whatsapp_service.dart` sayıları Türkçe: kg `12,50 kg`, para `1.234,56 ₺` (eskiden `12.50`); aynı mesajda yem detayı zaten
+  virgüllüydü. `aylik_ozet_test` beklentileri kasıtlı güncellendi. CSV çıktısı yok (grep) → virgül kolonları bozmaz.
+- Ekran düzeyinde regresyon testleri (`yazici_fiyat_menu_test.dart` +2): 12,345 ₺ fiyat kutuda `12,35` görünür; dokunulmadan
+  Kaydet gerçek değeri (12,345) ve satır sayısını değiştirmez. MUTASYON denendi: `fiyatKutusuDokunulmadi` kaldırılınca test 12.345→12.35 ile kırılıyor.
+- Test: `sayi_format_test.dart` +5 (virgül, geri okuma, `fiyatGoster`, `fiyatKutusuDokunulmadi`); 5 eski beklenti virgüle
+  çevrildi (gunluk_fiyat, urunler, toplu_mesaj, yazici_fiyat_menu, sut_hesap — davranış değişikliği KASITLI). Testler: 630 geçti, 1 atlandı.
+  `flutter analyze`: 0 error, 185 info/warning (baştaki ile aynı). `dart format` çalıştırılmadı (ilgisiz dosyaları biçimlendirir).
+- APK: `Sutyem-1.4.2+28.apk` (84.6 MB), com.sutyem.pro, versionCode 28, imza TAMAM (SHA-256 9EB0EAF8…BDC6528D). +27 ve ardından +28 telefona `adb install -r` ile kuruldu
+  (versionCode 28, veri korundu). Şema/eşitleme değişmedi. Commitsiz.
+  Telefonda GÖZLE doğrulandı: süt listesi `18,5 kg`; Süt Fiyatları ön dolgusu `25,60`, Tümüne Uygula `20,00` + KAYDET mesajı 6 sn'de kapandı
+  (KAYDEDİLMEDİ, fiyatlar 25,60 kaldı); Terazi'de 4 sekme tam okunuyor; ekstre `28 kg × 25,60 ₺`. Gezilmeyenler: ekstre FİŞ mesajı
+  (ödeme kaydı gerektirir), Aylık Hesaplama paylaşım, Yedekleme, Ayarlar, Fiş Yazıcısı, Hızlı Süt Girişi, kayıt düzenle.
+
 ## ⚠️ Açık riskler / karar bekleyenler
 
 1. **Yedekleme ekranındaki "veritabanı şifresi"**: dosyadan geri yükleme ve "tüm süt/yem kayıtlarını sil"

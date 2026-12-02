@@ -375,6 +375,7 @@ class _CariListesiState extends ConsumerState<CariListesi> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: SingleChildScrollView(child: Text(sonuc.ozet(ne))),
       duration: const Duration(seconds: 10),
+      persist: false,
       action: SnackBarAction(label: 'Tamam', onPressed: () {}),
     ));
   }

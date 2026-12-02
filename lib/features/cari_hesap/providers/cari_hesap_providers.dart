@@ -117,7 +117,7 @@ final cariEkstreProvider = FutureProvider.autoDispose
       tutar: tutar,
       kredi: true,
       baslik: 'Süt Alımı',
-      aciklama: '${sayiGoster(s.toplam)} kg × ${fiyat.sutFiyat.toStringAsFixed(2)} ₺',
+      aciklama: '${sayiGoster(s.toplam)} kg × ${fiyatGoster(fiyat.sutFiyat)} ₺',
       fiyatEksik: eksik,
     ));
   }
@@ -136,7 +136,7 @@ final cariEkstreProvider = FutureProvider.autoDispose
       tutar: tutar,
       kredi: false,
       baslik: 'Yem Verişi',
-      aciklama: '${urun?.ad ?? 'Ürün'} ${sayiGoster(y.miktar)} ${urun?.birim ?? ''} × ${birimFiyat.toStringAsFixed(2)} ₺',
+      aciklama: '${urun?.ad ?? 'Ürün'} ${sayiGoster(y.miktar)} ${urun?.birim ?? ''} × ${fiyatGoster(birimFiyat)} ₺',
       fiyatEksik: eksik,
       siraId: y.id,
     ));

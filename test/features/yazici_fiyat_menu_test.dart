@@ -204,7 +204,8 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('topluSutFiyati')), '18,75');
     await tester.tap(find.textContaining('Tümüne'));
     await tester.pump();
-    expect(find.text('18.75'), findsNWidgets(3), reason: 'üç carinin alanı doldu');
+    expect(find.text('18,75'), findsNWidgets(4),
+        reason: 'üç carinin alanı doldu (+ yazılan toplu fiyat kutusu aynı metni taşır)');
     expect((await tester.runAsync(() => db.query('cari_fiyatlar')))!.single['sut_fiyat'], 15,
         reason: 'Kaydet basılmadan veritabanı değişmez');
 
@@ -275,6 +276,74 @@ void main() {
     expect(sutYemi.map((r) => r['fiyat']), [11],
         reason: 'Ali\'nin süt yemi fiyatı korunur; Veli\'ye boş (0) fiyat satırı yazılmaz');
     expect((await tester.runAsync(() => db.query('cari_fiyatlar')))!.single['sut_fiyat'], 15, reason: 'süt fiyatına dokunulmaz');
+    await tester.pump(const Duration(seconds: 10)); // bildirimler kapansın
+    await tester.runAsync(() => db.close());
+  });
+
+  testWidgets('REGRESYON: yem fiyatı ön dolgusu 12,35 görünür; DOKUNULMADAN Kaydet gerçek 12,345 değerini değiştirmez',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(400, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    late Database db;
+    final ay = CariFiyat.anahtar(DateTime(DateTime.now().year, DateTime.now().month, 1));
+    await tester.runAsync(() async {
+      db = await testVeritabaniAc();
+      final ali = await cariEkle(db, ad: 'Ali', soyad: 'Kaya');
+      await fiyatTanimla(db, ali, ay, sut: 15, sutYemi: 12.345);
+    });
+    Future<List<Map<String, Object?>>> satirlar() async =>
+        (await tester.runAsync(() => db.query('cari_urun_fiyatlari', orderBy: 'id')))!;
+    final once = await satirlar();
+
+    await tester.pumpWidget(_uygulama(db, const YemFiyatEkrani()));
+    await _bekle(tester, () => find.byKey(const ValueKey('topluYemFiyati')).evaluate().isNotEmpty, 'ekran');
+    await tester.tap(find.textContaining('Ali'));
+    await tester.pumpAndSettle();
+    final alan = find.byKey(ValueKey('yemFiyat_1_$urunSutYemi'));
+    expect(alan, findsOneWidget, reason: 'Ali kartı açıldı, Süt Yemi alanı görünür');
+    expect(tester.widget<TextField>(alan).controller!.text, '12,35', reason: 'ön dolgu virgüllü ve 2 haneli');
+
+    await tester.tap(find.text('Kaydet'));
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+    }
+    final sonra = await satirlar();
+    expect(sonra.map((r) => r['fiyat']), once.map((r) => r['fiyat']),
+        reason: 'dokunulmayan fiyat metni (12,35) gerçek değeri (12,345) ezmemeli');
+    expect(sonra.length, once.length, reason: 'gereksiz yeni fiyat satırı yazılmamalı');
+    await tester.pump(const Duration(seconds: 10)); // bildirimler kapansın
+    await tester.runAsync(() => db.close());
+  });
+
+  testWidgets('REGRESYON: süt fiyatı ön dolgusu 12,35 görünür; DOKUNULMADAN Kaydet gerçek 12,345 değerini değiştirmez',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(400, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    late Database db;
+    final ay = CariFiyat.anahtar(DateTime(DateTime.now().year, DateTime.now().month, 1));
+    await tester.runAsync(() async {
+      db = await testVeritabaniAc();
+      final ali = await cariEkle(db, ad: 'Ali', soyad: 'Kaya');
+      await fiyatTanimla(db, ali, ay, sut: 12.345);
+    });
+    Future<List<Map<String, Object?>>> satirlar() async =>
+        (await tester.runAsync(() => db.query('cari_fiyatlar', orderBy: 'id')))!;
+    final once = await satirlar();
+
+    await tester.pumpWidget(_uygulama(db, const SutFiyatEkrani()));
+    await _bekle(tester, () => find.byKey(const ValueKey('topluSutFiyati')).evaluate().isNotEmpty, 'ekran');
+    expect(find.text('12,35'), findsWidgets, reason: 'ön dolgu virgüllü ve 2 haneli');
+
+    await tester.tap(find.text('Kaydet'));
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+    }
+    final sonra = await satirlar();
+    expect(sonra.map((r) => r['sut_fiyat']), once.map((r) => r['sut_fiyat']),
+        reason: 'dokunulmayan fiyat metni (12,35) gerçek değeri (12,345) ezmemeli');
+    expect(sonra.length, once.length, reason: 'gereksiz yeni fiyat satırı yazılmamalı');
     await tester.pump(const Duration(seconds: 10)); // bildirimler kapansın
     await tester.runAsync(() => db.close());
   });

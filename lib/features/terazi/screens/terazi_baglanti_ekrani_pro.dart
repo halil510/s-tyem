@@ -95,6 +95,9 @@ class _TeraziBaglantiEkraniProState extends ConsumerState<TeraziBaglantiEkraniPr
         elevation: 0,
         bottom: TabBar(
           controller: _tabController,
+          // 4 sekme dar telefonda eşit bölününce "Bluetooth" kesiliyordu → kaydırılabilir, metin tam görünür.
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
           labelColor: AppColors.primary,
           unselectedLabelColor: AppColors.textSecondary,
           indicatorColor: AppColors.primary,

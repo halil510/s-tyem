@@ -285,7 +285,7 @@ class _FiyatHesaplamaEkraniState extends ConsumerState<FiyatHesaplamaEkrani> {
                   style: const TextStyle(fontWeight: FontWeight.w600, fontFamily: 'Poppins')),
               Text(
                 o.sutKg > 0
-                    ? '${sayiGoster(o.sutKg)} kg × ${o.fiyatDegisti ? 'ort. ' : ''}${o.sutFiyat.toStringAsFixed(2)} ₺'
+                    ? '${sayiGoster(o.sutKg)} kg × ${o.fiyatDegisti ? 'ort. ' : ''}${fiyatGoster(o.sutFiyat)} ₺'
                     : (s.cari.telefon ?? ''),
                 style: const TextStyle(
                     fontSize: 11, color: AppRenkler.metinUcuncul, fontFamily: 'Poppins'),

@@ -56,22 +56,41 @@ double kgYuvarla(double kg) {
   return (g + (g >= 0 ? 1e-6 : -1e-6)).roundToDouble() / 1000;
 }
 
-/// Miktarı gereksiz sıfırlar olmadan gösterir: `12` · `12.5` · `12.25` · `12.345`.
+/// Miktarı gereksiz sıfırlar olmadan, Türkçe virgülle gösterir: `12` · `12,5` · `12,25` · `12,345`.
 /// (`12.340000000000001` gibi kayan nokta artıklarını gizler.)
-/// Toplamlar tek haneye YUVARLANMAZ: 47.8 + 30.54 = `78.34` (eskiden 78.3).
+/// Toplamlar tek haneye YUVARLANMAZ: 47,8 + 30,54 = `78,34` (eskiden 78.3).
 /// 3 haneye kadar (2026-11-13): terazi/elle 12,345 kg girilince ekstrede "12.35 kg × 30" yazıp
 /// 370,35 TL gösteriyordu (üretici elle 370,50 buluyordu).
+/// Ondalık ayırıcı VİRGÜLDÜR (2026-12-02): giriş kutuları da virgülle yazıldığı için ekranlar tutarlı.
+/// Bu metin GİRİŞ KUTUSUNA geri yazılırsa [sayiCoz] ile okunur (`12,5` → 12.5); karşılaştırma için
+/// metin DEĞİL sayı kullanın.
 String sayiGoster(double deger) {
   var metin = deger.toStringAsFixed(3);
   if (metin.contains('.')) {
     metin = metin.replaceFirst(RegExp(r'0+$'), '');
     if (metin.endsWith('.')) metin = metin.substring(0, metin.length - 1);
   }
-  return metin == '-0' ? '0' : metin;
+  if (metin == '-0') return '0';
+  return metin.replaceAll('.', ',');
+}
+
+/// Birim fiyatı (₺/kg) HER ZAMAN 2 hane, virgüllü gösterir: `25,60` · `12,35`.
+/// Fiyat giriş kutularının ön dolgusu ve fiyat etiketleri için. Kutuya yazılan metin [sayiCoz] ile
+/// okunur; "dokunulmadı mı?" kararı METİNLE değil sayıyla ([fiyatKutusuDokunulmadi]) verilir.
+String fiyatGoster(double fiyat) => kurusaYuvarla(fiyat).toStringAsFixed(2).replaceAll('.', ',');
+
+/// Fiyat kutusundaki metin, kayıtlı fiyatın [fiyatGoster] ile yazılmış HALİNDEN değişmediyse `true`
+/// (kullanıcı dokunmadı). 12,345 ₺ kutuda "12,35" görünür; dokunulmadan kaydedilirse gerçek değer (12,345)
+/// korunmalı ve o cari için yeni fiyat satırı YAZILMAMALI. Karar metinle değil SAYIYLA verilir
+/// ("12,35" / "12.35" / "12,350" hepsi aynı).
+bool fiyatKutusuDokunulmadi(String metin, double mevcut) {
+  if (mevcut <= 0) return false;
+  final girilen = sayiCoz(metin);
+  return girilen != null && girilen == kurusaYuvarla(mevcut);
 }
 
 /// Kayıtlı değeri bir GİRİŞ KUTUSUNA geri yazmak için: [sayiCoz] ile birebir aynı değere
 /// döner (virgüllü, binliksiz, 3 haneye kadar): `12,345` · `1500` · `12,5`.
-/// ([sayiGoster]'in "12.345"i yeniden okunurken belirsiz binlik sayılırdı; 2 haneye
+/// ([sayiGoster]'in eski "12.345" hali yeniden okunurken belirsiz binlik sayılırdı; 2 haneye
 /// yuvarlayan eski hali ise Düzenle'de dokunulmayan öğünü sessizce değiştiriyordu.)
-String sayiGirdi(double deger) => sayiGoster(deger).replaceAll('.', ',');
+String sayiGirdi(double deger) => sayiGoster(deger);

@@ -682,6 +682,7 @@ class _BluetoothAktarimEkraniState extends State<BluetoothAktarimEkrani> {
         content: Text(message),
         backgroundColor: isError ? Colors.red : Colors.green,
         duration: const Duration(seconds: 4),
+        persist: false,
         behavior: SnackBarBehavior.floating,
         action: SnackBarAction(
           label: 'Tamam',
