@@ -172,6 +172,33 @@ void main() {
       final pdf = await RaporDisaAktarim.pdfBaytlari(t);
       expect(String.fromCharCodes(pdf.take(4)), '%PDF');
     });
+
+    test(
+        'Excel: TOPLAM satırı gerçek formül (SUM), yalnız veri satırlarını toplar; toplanmayan sütun formülsüz',
+        () async {
+      final t = await rapor(RaporTuru.cariHesapOzeti);
+      final x = Excel.decodeBytes(RaporDisaAktarim.excelBaytlari(t));
+      final s = x.tables['Rapor']!;
+      final top = s.rows.indexWhere(
+          (r) => r.isNotEmpty && r.first?.value.toString() == 'TOPLAM');
+      final ilkVeri = 4; // 0 tabanlı: başlık satırı 3, veri 4'ten başlar
+      final toplananlar = [
+        for (var i = 0; i < t.sutunlar.length; i++)
+          if (i > 0 && t.sutunlar[i].toplanir) i
+      ];
+      expect(toplananlar, isNotEmpty);
+      for (final i in toplananlar) {
+        final v = s.rows[top][i]!.value;
+        expect(v, isA<FormulaCellValue>(),
+            reason: '${t.sutunlar[i].ad} toplamı formül olmalı');
+        expect((v as FormulaCellValue).formula,
+            'SUM(${CellIndex.indexByColumnRow(columnIndex: i, rowIndex: ilkVeri).cellId}:${CellIndex.indexByColumnRow(columnIndex: i, rowIndex: top - 1).cellId})');
+      }
+      for (var i = 0; i < t.sutunlar.length; i++) {
+        if (i > 0 && !t.sutunlar[i].toplanir)
+          expect(s.rows[top][i]?.value is FormulaCellValue, isFalse);
+      }
+    });
   });
 
   testWidgets('Ekran: menü listesi → her rapor 360 px telefonda hatasız açılır, tablo ve toplam görünür', (tester) async {

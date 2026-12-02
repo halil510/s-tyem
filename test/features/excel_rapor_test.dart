@@ -2,6 +2,7 @@
 // okunur ve rakamlar kontrol edilir (2026-11-05 Excel taraması).
 import 'dart:io';
 
+import 'package:archive/archive.dart';
 import 'package:excel/excel.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,8 +24,78 @@ Object? _deger(CellValue? v) => switch (v) {
       _ => v.toString(),
     };
 
-List<List<Object?>> _satirlar(Excel x, String sayfa) =>
-    x.tables[sayfa]!.rows.map((r) => r.map((c) => _deger(c?.value)).toList()).toList();
+/// Formül hücrelerini (SUM(...) + 'Sayfa'!B5 başvurusu) sayfadaki değerlerden HESAPLAR.
+/// Böylece "toplam formülü doğru aralığı topluyor mu" gerçekten sınanır; eskiden sayı olan
+/// toplam hücrelerinin beklenen değerleri DEĞİŞMEDİ.
+class _Hesap {
+  _Hesap(this.x);
+  final Excel x;
+
+  double hucre(String sayfa, String id, Set<String> yol) {
+    final anahtar = '$sayfa!$id';
+    expect(yol.contains(anahtar), isFalse,
+        reason: 'döngüsel başvuru: $anahtar');
+    final v = x.tables[sayfa]!.cell(CellIndex.indexByString(id)).value;
+    return switch (v) {
+      FormulaCellValue f => formul(sayfa, f.formula, {...yol, anahtar}),
+      DoubleCellValue d => d.value,
+      IntCellValue i => i.value.toDouble(),
+      _ => 0.0, // boş / metin hücre SUM'da yok sayılır
+    };
+  }
+
+  double formul(String sayfa, String f, Set<String> yol) {
+    final toplam = RegExp(r'^SUM\((.*)\)$').firstMatch(f.trim());
+    if (toplam != null) {
+      var t = 0.0;
+      for (final arg in toplam.group(1)!.split(',')) {
+        t += aralik(sayfa, arg.trim(), yol);
+      }
+      // Excel 15 hane duyarlılıkla gösterir/karşılaştırır: 0,1+0,2 → 0,3 (kayan nokta artığı yok).
+      return double.parse(t.toStringAsFixed(9));
+    }
+    return aralik(sayfa, f.trim(), yol);
+  }
+
+  /// 'B2:B9' | 'B2' | "'Süt Raporu'!B2"
+  double aralik(String varsayilanSayfa, String arg, Set<String> yol) {
+    final m = RegExp(r"^(?:'([^']+)'!)?([A-Z]+\d+)(?::([A-Z]+\d+))?$")
+        .firstMatch(arg);
+    expect(m, isNotNull, reason: 'desteklenmeyen formül parçası: $arg');
+    final sayfa = m!.group(1) ?? varsayilanSayfa;
+    final bas = CellIndex.indexByString(m.group(2)!);
+    final bit = CellIndex.indexByString(m.group(3) ?? m.group(2)!);
+    var t = 0.0;
+    for (var r = bas.rowIndex; r <= bit.rowIndex; r++) {
+      for (var c = bas.columnIndex; c <= bit.columnIndex; c++) {
+        t += hucre(
+            sayfa,
+            CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r).cellId,
+            yol);
+      }
+    }
+    return t;
+  }
+}
+
+List<List<Object?>> _satirlar(Excel x, String sayfa) {
+  final h = _Hesap(x);
+  final tablo = x.tables[sayfa]!;
+  return [
+    for (var r = 0; r < tablo.maxRows; r++)
+      [
+        for (var c = 0; c < tablo.maxColumns; c++)
+          switch (tablo
+              .cell(CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r))
+              .value) {
+            FormulaCellValue f => h.formul(sayfa, f.formula, {
+                '$sayfa!${CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r).cellId}'
+              }),
+            final v => _deger(v),
+          },
+      ],
+  ];
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -43,6 +114,68 @@ void main() {
   final zeki = Cari(id: 4, ad: 'ZEKİ', soyad: 'ÖZ');
 
   group('Süt raporu', () {
+    test(
+        'TOPLAM hücreleri gerçek formül: cari toplamı satır SUM, GENEL sütun SUM, 2. sayfa 1. sayfaya bağlı',
+        () async {
+      final f = await ExcelExport.exportSutRaporu(
+        cariler: [ali, cetin],
+        sutler: [
+          Sut(cariId: 1, tarih: '2026-11-01', sabah: 10, aksam: 5),
+          Sut(cariId: 3, tarih: '2026-11-02', sabah: 7, aksam: 3),
+        ],
+        startDate: DateTime(2026, 11, 1),
+        endDate: DateTime(2026, 11, 2),
+        raporAdi: 'formul_yapisi',
+      );
+      final x = _oku(f);
+      String? formul(String sayfa, String id) {
+        final v = x.tables[sayfa]!.cell(CellIndex.indexByString(id)).value;
+        return v is FormulaCellValue ? v.formula : null;
+      }
+
+      // Sütunlar: A isim, B-C 1 Kasım S/A, D-E 2 Kasım S/A, F TOPLAM. Satır 2-3 cariler, 4 GENEL.
+      expect(formul('Süt Raporu', 'F2'), 'SUM(B2:E2)');
+      expect(formul('Süt Raporu', 'F3'), 'SUM(B3:E3)');
+      expect(formul('Süt Raporu', 'B4'), 'SUM(B2:B3)');
+      expect(formul('Süt Raporu', 'E4'), 'SUM(E2:E3)');
+      expect(formul('Süt Raporu', 'F4'), 'SUM(F2:F3)');
+      expect(formul('Süt Toplamları', 'B4'), "'Süt Raporu'!F2");
+      expect(formul('Süt Toplamları', 'B5'), "'Süt Raporu'!F3");
+      expect(formul('Süt Toplamları', 'B6'), 'SUM(B4:B5)');
+      final t = _satirlar(x, 'Süt Toplamları');
+      expect(t.last, ['GENEL TOPLAM', 25.0]);
+    });
+
+    test(
+        'formül hücresinde hesaplanmış değer DOSYADA gömülü (telefon önizlemesi boş göstermez) + açılışta yeniden hesaplama',
+        () async {
+      final f = await ExcelExport.exportSutRaporu(
+        cariler: [ali],
+        sutler: [
+          Sut(cariId: 1, tarih: '2026-11-01', sabah: 12.5, aksam: 10.25)
+        ],
+        startDate: DateTime(2026, 11, 1),
+        endDate: DateTime(2026, 11, 1),
+        raporAdi: 'gomulu_deger',
+      );
+      final arsiv = ZipDecoder().decodeBytes(f.readAsBytesSync());
+      final xmller = [
+        for (final dosya in arsiv.files)
+          if (dosya.name.startsWith('xl/worksheets/'))
+            String.fromCharCodes(dosya.content as List<int>),
+      ];
+      final hepsi = xmller.join();
+      expect(hepsi, contains('<f>SUM(B2:C2)</f><v>22.75</v>'));
+      expect(hepsi, isNot(contains('<v></v>')),
+          reason: 'boş değerli formül kalmamalı');
+      final calisma = String.fromCharCodes(
+          arsiv.findFile('xl/workbook.xml')!.content as List<int>);
+      expect(calisma, contains('fullCalcOnLoad="1"'));
+      // Paket geri okuyabiliyor (dosya bozulmadı) ve sayfalar yerinde.
+      expect(
+          _oku(f).tables.keys, containsAll(['Süt Raporu', 'Süt Toplamları']));
+    });
+
     test('3 haneli süt (12,345 kg) Excel\'de 2 haneye yuvarlanmaz; günlük hücreler toplamla tutar', () async {
       final f = await ExcelExport.exportSutRaporu(
         cariler: [ali],

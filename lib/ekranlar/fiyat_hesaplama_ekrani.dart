@@ -31,6 +31,9 @@ final _carilerHepsiProvider = FutureProvider.autoDispose<List<Cari>>((ref) async
 
 typedef _Satir = ({Cari cari, AylikCariOzet ozet});
 
+/// Tutar gösterimi diğer ekranlarla aynı: ₺1.164.147,23 (eskiden `1164147 ₺` / `20556.80 ₺`).
+final _tlBicim = NumberFormat.currency(locale: 'tr_TR', symbol: '₺', decimalDigits: 2);
+
 class _FiyatHesaplamaEkraniState extends ConsumerState<FiyatHesaplamaEkrani> {
   DateTime _ay = DateTime(DateTime.now().year, DateTime.now().month);
   bool _islem = false;
@@ -240,9 +243,9 @@ class _FiyatHesaplamaEkraniState extends ConsumerState<FiyatHesaplamaEkrani> {
         _div(),
         _ozKpi('${sayiGoster(topla((o) => o.yemKg))} kg', 'Yem'),
         _div(),
-        _ozKpi('${topla((o) => o.ayNet).toStringAsFixed(0)} ₺', 'Bu Ay Net'),
+        _ozKpi(_tlBicim.format(topla((o) => o.ayNet)), 'Bu Ay Net'),
         _div(),
-        _ozKpi('${topla((o) => o.genelBakiye).toStringAsFixed(0)} ₺', 'Genel Bakiye'),
+        _ozKpi(_tlBicim.format(topla((o) => o.genelBakiye)), 'Genel Bakiye'),
       ]),
     );
   }
@@ -306,19 +309,19 @@ class _FiyatHesaplamaEkraniState extends ConsumerState<FiyatHesaplamaEkrani> {
             borderRadius: BorderRadius.vertical(bottom: Radius.circular(14)),
           ),
           child: Row(children: [
-            _deger(Icons.water_drop, 'Süt', '${o.sutTutar.toStringAsFixed(2)} ₺', AppRenkler.birincil),
+            _deger(Icons.water_drop, 'Süt', _tlBicim.format(o.sutTutar), AppRenkler.birincil),
             _div2(),
             _deger(Icons.grass, '${sayiGoster(o.yemKg)} kg yem',
-                '${o.yemTutar.toStringAsFixed(2)} ₺', const Color(0xFF2E7D32)),
+                _tlBicim.format(o.yemTutar), const Color(0xFF2E7D32)),
             _div2(),
-            _deger(Icons.summarize, 'Bu ay net', '${o.ayNet.toStringAsFixed(2)} ₺', AppRenkler.bilgi),
+            _deger(Icons.summarize, 'Bu ay net', _tlBicim.format(o.ayNet), AppRenkler.bilgi),
             _div2(),
             _deger(
               kapali
                   ? Icons.check_circle_rounded
                   : (kalan > 0 ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded),
               kapali ? 'Kapalı' : (kalan > 0 ? 'Alacaklı' : 'Borçlu'),
-              '${kalan.abs().toStringAsFixed(2)} ₺',
+              _tlBicim.format(kalan.abs()),
               durumRenk,
             ),
           ]),

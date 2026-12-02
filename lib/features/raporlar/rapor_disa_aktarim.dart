@@ -10,6 +10,7 @@ import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../utils/excel_export.dart' show ExcelExport;
+import '../../utils/excel_formul.dart';
 import 'rapor_modeli.dart';
 
 /// ─────────────────────────────────────────────────────────────
@@ -28,6 +29,11 @@ class RaporDisaAktarim {
     final s = excel[sayfa];
     final baslikStil = CellStyle(bold: true, backgroundColorHex: ExcelColor.fromHexString('#B3E5FC'), horizontalAlign: HorizontalAlign.Center);
     final toplamStil = CellStyle(bold: true, backgroundColorHex: ExcelColor.fromHexString('#FFF59D'));
+    final toplamSayiStil = CellStyle(
+        bold: true,
+        backgroundColorHex: ExcelColor.fromHexString('#FFF59D'),
+        numberFormat: NumFormat.custom(formatCode: '#,##0.00#'));
+    final formul = ExcelFormul();
     void yaz(int c, int r, Object? v, [CellStyle? st]) {
       final h = s.cell(CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r));
       h.value = switch (v) {
@@ -63,7 +69,12 @@ class RaporDisaAktarim {
     if (t.toplamSatiri && t.satirlar.isNotEmpty) {
       final top = t.toplamlar;
       for (var i = 0; i < t.sutunlar.length; i++) {
-        yaz(i, r, i == 0 ? 'TOPLAM' : deger(t.sutunlar[i], top[i]), toplamStil);
+        if (i > 0 && t.sutunlar[i].toplanir && top[i] is num) {
+          // Veri satırları 4..r-1 (0 tabanlı): TOPLAM gerçek formül, rakam değişirse kendiliğinden güncellenir.
+          formul.yaz(s, i, r, ExcelFormul.toplaFormulu(i, [(4, r - 1)]), (top[i] as num).toDouble(), toplamSayiStil);
+        } else {
+          yaz(i, r, i == 0 ? 'TOPLAM' : deger(t.sutunlar[i], top[i]), toplamStil);
+        }
       }
       r++;
     }
@@ -73,7 +84,7 @@ class RaporDisaAktarim {
     }
     final b = excel.save();
     if (b == null) throw Exception('Excel dosyası oluşturulamadı.');
-    return b;
+    return formul.tamamla(b);
   }
 
   static Future<pw.ThemeData> _tema() async => pw.ThemeData.withFont(

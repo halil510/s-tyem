@@ -11,6 +11,13 @@ import '../../utils/sayi_format.dart';
 import 'donem_providers.dart';
 import 'donem_servisi.dart';
 
+/// SQLite `datetime('now')` UTC yazar ("2026-12-01 07:27:42"); kullanıcıya yerel saatle "01.12.2026 10:27" gösterilir.
+/// Çözülemeyen metin olduğu gibi döner (hiçbir zaman hata fırlatmaz).
+String _yerelSaat(String utcMetni) {
+  final t = DateTime.tryParse('${utcMetni.trim().replaceFirst(' ', 'T')}Z');
+  return t == null ? utcMetni : DateFormat('dd.MM.yyyy HH:mm').format(t.toLocal());
+}
+
 /// Dönem Kapanışı & Hakediş.
 ///
 /// Bitmiş bir ayın üretici hakedişlerini gösterir; kapatıldığında bordro
@@ -196,7 +203,7 @@ class _DonemEkraniState extends ConsumerState<DonemEkrani> {
     final String aciklama;
     if (b.kapali) {
       aciklama = 'Bordro dondurulmuş; bu aya kayıt girilemez.'
-          '${b.kapanisTarihi != null ? '\nKapanış: ${b.kapanisTarihi} (UTC)' : ''}'
+          '${b.kapanisTarihi != null ? '\nKapanış: ${_yerelSaat(b.kapanisTarihi!)}' : ''}'
           '${b.acilisSayisi > 0 ? '\nDaha önce ${b.acilisSayisi} kez yeniden açıldı.' : ''}';
     } else if (!_bitmisAy) {
       aciklama = 'Ay bitmeden dönem kapatılamaz. Rakamlar canlı (taslak).';

@@ -1006,6 +1006,25 @@ Kullanıcı isteği: "Ödemeler ekranında ödeme ve tahsilat fişi yazdırma yo
 - APK: `build/app/outputs/flutter-apk/Sutyem-1.4.1+23.apk` (84.5 MB), com.sutyem.pro, versionCode 23, imza
   `CN=SUTYEM PRO` SHA-256 9EB0EAF8…BDC6528D (telefondakiyle aynı anahtar — güncelleme olarak yüklenir). Şema/eşitleme değişmedi.
 
+### 2026-12-02 — Excel toplamları FORMÜLLÜ · sürüm 1.4.2+26
+- İstek: süt (ve diğer) Excel raporlarında TOPLAM hücreleri formül olsun. Yapıldı: `lib/utils/excel_formul.dart` (yeni) +
+  `excel_export.dart` + `rapor_disa_aktarim.dart`.
+  - Süt raporu: cari TOPLAM = satır `SUM(B2:E2)`, GENEL TOPLAM = sütun `SUM`; "Süt Toplamları" sayfası 1. sayfadaki
+    hücreye bağlı (`='Süt Raporu'!F2`), GENEL TOPLAM `SUM`. Yem raporu: satır TOPLAM (kg) = kg ürünlerinin `SUM`'ı, cari
+    ara toplamı `SUM`, GENEL `SUM(veri aralıkları)` (ara toplam satırları iki kez sayılmaz). Aylık Hesaplama, Hakediş
+    bordrosu ve Raporlar → Dışa aktar (Excel) TOPLAM satırı da `SUM`. Cari ekstresinin yürüyen bakiyesi DEĞER kaldı.
+  - `excel` paketi formül hücresini BOŞ `<v></v>` ile yazar; telefon önizlemeleri boş gösterir. Bu yüzden `ExcelFormul.tamamla`
+    hesaplanmış değeri dosyaya `<v>` olarak gömer + `workbook.xml`'e `fullCalcOnLoad="1"` ekler. Formül İngilizce `SUM`.
+  - `archive` paketi doğrudan bağımlılık oldu (`pubspec.yaml`; zaten dolaylı vardı, sürüm değişmedi).
+- Test: `excel_rapor_test.dart` formülleri test içindeki küçük `_Hesap` ile HESAPLAR (eski beklenen değerler değişmedi) +
+  2 yeni test (formül metni, gömülü değer + fullCalcOnLoad); `rapor_test.dart` +1 test. Testler: 622 geçti, 1 atlandı.
+- AÇIK: "cariden sildiğim süt kaydı dışa aktarmada çıkıyor" şikâyeti — kodda silme gerçek `DELETE`, tüm rapor/Excel yolları
+  canlı veri okuyor ve `veriSurumuProvider` izliyor; kaynak BULUNAMADI. Telefonda TEST CLAUDE'un süt kaydı silindi → Raporlar
+  "Süt Girişleri" kayıt göstermedi. Davranışı kilitleyen test: `silinen_sut_disa_aktarim_test.dart`. Kullanıcı hangi ekrandan
+  dışa aktardığını söylerse yeniden bakılmalı (eski dosya / WhatsApp'a atılmış eski Excel de olabilir).
+- APK: `build/app/outputs/flutter-apk/Sutyem-1.4.2+26.apk` (84.6 MB), com.sutyem.pro, versionCode 26 (+24/+25 ara sürümdü; +25 ayrıca: Aylık Hesaplama tutarları ₺1.234,56, Ödeme Yap/Tahsilat Al yazısı beyaz, Dönem kapanış saati yerel), imza TAMAM
+  (SHA-256 9EB0EAF8…BDC6528D). Telefona `adb install -r` ile güncelleme olarak kuruldu (veri korundu). Şema/eşitleme değişmedi.
+
 ## ⚠️ Açık riskler / karar bekleyenler
 
 1. **Yedekleme ekranındaki "veritabanı şifresi"**: dosyadan geri yükleme ve "tüm süt/yem kayıtlarını sil"

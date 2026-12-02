@@ -10,6 +10,7 @@ import '../models/yem_model.dart';
 import '../features/cari_hesap/providers/cari_hesap_providers.dart' show AylikCariOzet;
 import '../features/donem/donem_servisi.dart' show HakedisSatiri;
 import 'ekstre_satirlari.dart';
+import 'excel_formul.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter/foundation.dart';
 
@@ -32,7 +33,22 @@ class ExcelExport {
   );
   static final _isimStil = CellStyle(backgroundColorHex: ExcelColor.fromHexString('#E0E0E0'), bold: true);
   static final _toplamStil = CellStyle(backgroundColorHex: ExcelColor.fromHexString('#FFF59D'), bold: true);
+  /// Toplam hücreleri formül olduğu için sayı biçimi: binlik ayracı + en çok 3 ondalık (süt 12,345 kg).
+  static final _toplamSayiStil = CellStyle(
+    backgroundColorHex: ExcelColor.fromHexString('#FFF59D'),
+    bold: true,
+    numberFormat: NumFormat.custom(formatCode: '#,##0.00#'),
+  );
+  static final _araToplamSayiStil = CellStyle(
+    backgroundColorHex: ExcelColor.fromHexString('#E0E0E0'),
+    bold: true,
+    numberFormat: NumFormat.custom(formatCode: '#,##0.00#'),
+  );
   static final _gunFormat = DateFormat('yyyy-MM-dd');
+
+  /// Bu kitabın formülleri (bkz. [ExcelFormul]). Her rapor `_yeniKitap` ile başlar, `_kaydet` ile biter;
+  /// arada `await` yoktur → raporlar birbirinin formülünü karıştırmaz.
+  static ExcelFormul _formul = ExcelFormul();
 
   // ─── Ortak yardımcılar ────────────────────────────────────────────
 
@@ -63,6 +79,7 @@ class ExcelExport {
     final excel = Excel.createExcel();
     excel[sayfa];
     excel.setDefaultSheet(sayfa);
+    _formul = ExcelFormul();
     return excel;
   }
 
@@ -86,8 +103,9 @@ class ExcelExport {
     if (excel.tables.length > 1 && excel.tables.containsKey(_bosSayfa)) {
       excel.delete(_bosSayfa);
     }
-    final bytes = excel.save();
-    if (bytes == null) throw Exception('Excel dosyası oluşturulamadı.');
+    final ham = excel.save();
+    if (ham == null) throw Exception('Excel dosyası oluşturulamadı.');
+    final bytes = _formul.tamamla(ham);
     final dir = await getTemporaryDirectory();
     final file = File('${dir.path}${Platform.pathSeparator}${dosyaAdi(ad)}.xlsx');
     await file.writeAsBytes(bytes, flush: true);
@@ -118,8 +136,8 @@ class ExcelExport {
   }) async {
     try {
       final excel = _yeniKitap('Süt Raporu');
-      final toplamlar = _sutSayfasi(excel['Süt Raporu'], cariler, sutler, startDate, endDate);
-      _sutToplamSayfasi(excel[sutToplamSayfasi], toplamlar, startDate, endDate);
+      final sayfa1 = _sutSayfasi(excel['Süt Raporu'], cariler, sutler, startDate, endDate);
+      _sutToplamSayfasi(excel[sutToplamSayfasi], sayfa1, startDate, endDate);
       return await _kaydet(excel, raporAdi);
     } catch (e, st) {
       debugPrint('❌ Süt raporu hatası: $e\n$st');
@@ -132,29 +150,36 @@ class ExcelExport {
 
   /// "Süt Toplamları" sayfası: başlıkta tarih aralığı; İsim Soyisim | Toplam (kg);
   /// en altta GENEL TOPLAM. Sıra ve rakamlar 1. sayfayla BİREBİR aynıdır.
-  static void _sutToplamSayfasi(
-      Sheet sheet, List<(String, double)> toplamlar, DateTime startDate, DateTime endDate) {
+  static void _sutToplamSayfasi(Sheet sheet, ({List<(String, double)> ozet, int toplamSutunu}) sayfa1,
+      DateTime startDate, DateTime endDate) {
+    final toplamlar = sayfa1.ozet;
     final f = DateFormat('dd.MM.yyyy');
     _yaz(sheet, 0, 0, 'Süt Toplamları — ${f.format(startDate)} - ${f.format(endDate)}',
         CellStyle(bold: true, fontSize: 13));
     _basliklar(sheet, 2, ['İsim Soyisim', 'Toplam (kg)']);
     var satir = 3;
     var genel = 0.0;
-    for (final (ad, toplam) in toplamlar) {
+    // Her cari satırı 1. sayfadaki TOPLAM hücresine bağlıdır (1. sayfada rakam değişirse buradan da değişir).
+    for (var i = 0; i < toplamlar.length; i++) {
+      final (ad, toplam) = toplamlar[i];
       _yaz(sheet, 0, satir, ad, _isimStil);
-      _yaz(sheet, 1, satir, toplam);
+      _formul.yaz(sheet, 1, satir, "'Süt Raporu'!${ExcelFormul.hucre(sayfa1.toplamSutunu, i + 1)}", _y(toplam));
       genel += toplam;
       satir++;
     }
     _yaz(sheet, 0, satir, 'GENEL TOPLAM', _toplamStil);
-    _yaz(sheet, 1, satir, genel, _toplamStil);
+    if (toplamlar.isEmpty) {
+      _yaz(sheet, 1, satir, 0.0, _toplamStil);
+    } else {
+      _formul.yaz(sheet, 1, satir, ExcelFormul.toplaFormulu(1, [(3, satir - 1)]), _y(genel), _toplamSayiStil);
+    }
     sheet.setColumnWidth(0, 34);
     sheet.setColumnWidth(1, 16);
   }
 
   /// 1. sayfa (günlük sabah/akşam). Her carinin dönem toplamını, sayfadaki
   /// sırayla döner (2. sayfa bunu kullanır).
-  static List<(String, double)> _sutSayfasi(
+  static ({List<(String, double)> ozet, int toplamSutunu}) _sutSayfasi(
       Sheet sheet, List<Cari> cariler, List<Sut> sutler, DateTime startDate, DateTime endDate) {
     final bas = DateTime(startDate.year, startDate.month, startDate.day);
     final bit = DateTime(endDate.year, endDate.month, endDate.day);
@@ -187,6 +212,7 @@ class ExcelExport {
     final gunSabah = List<double>.filled(gunler.length, 0);
     final gunAksam = List<double>.filled(gunler.length, 0);
     final ozet = <(String, double)>[];
+    final toplamSutunu = 1 + gunler.length * 2;
     var satir = 1;
     for (final cari in _carileriTamamla(cariler, tablo.keys)) {
       final kayitlar = tablo[cari.id] ?? const {};
@@ -200,20 +226,38 @@ class ExcelExport {
         gunAksam[i] += h[1];
         toplam += h[0] + h[1];
       }
-      _yaz(sheet, 1 + gunler.length * 2, satir, toplam, _toplamStil);
+      // Cari toplamı = o satırın tüm gün hücrelerinin toplamı (formül).
+      if (gunler.isEmpty) {
+        _yaz(sheet, toplamSutunu, satir, 0.0, _toplamStil);
+      } else {
+        _formul.yaz(sheet, toplamSutunu, satir, 'SUM(${ExcelFormul.satirAraligi(satir, 1, gunler.length * 2)})',
+            _y(toplam), _toplamSayiStil);
+      }
       ozet.add((cari.tamAd, toplam)); // yuvarlama yazarken (2. sayfa genel toplamı 1. sayfayla aynı)
       satir++;
     }
 
     _yaz(sheet, 0, satir, 'GENEL TOPLAM', _toplamStil);
     var genel = 0.0;
+    final ilkSatir = 1, sonSatir = satir - 1; // cari satırları
     for (var i = 0; i < gunler.length; i++) {
-      _yaz(sheet, 1 + i * 2, satir, gunSabah[i], _toplamStil);
-      _yaz(sheet, 2 + i * 2, satir, gunAksam[i], _toplamStil);
+      for (final (sutun, deger) in [(1 + i * 2, gunSabah[i]), (2 + i * 2, gunAksam[i])]) {
+        if (sonSatir < ilkSatir) {
+          _yaz(sheet, sutun, satir, deger, _toplamStil);
+        } else {
+          _formul.yaz(sheet, sutun, satir, ExcelFormul.toplaFormulu(sutun, [(ilkSatir, sonSatir)]), _y(deger),
+              _toplamSayiStil);
+        }
+      }
       genel += gunSabah[i] + gunAksam[i];
     }
-    _yaz(sheet, 1 + gunler.length * 2, satir, genel, _toplamStil);
-    return ozet;
+    if (sonSatir < ilkSatir) {
+      _yaz(sheet, toplamSutunu, satir, genel, _toplamStil);
+    } else {
+      _formul.yaz(sheet, toplamSutunu, satir, ExcelFormul.toplaFormulu(toplamSutunu, [(ilkSatir, sonSatir)]),
+          _y(genel), _toplamSayiStil);
+    }
+    return (ozet: ozet, toplamSutunu: toplamSutunu);
   }
 
   // ─── 🐮 YEM RAPORU ─────────────────────────────────────────────────
@@ -280,33 +324,49 @@ class ExcelExport {
       'TOPLAM (kg)',
     ]);
     final genel = List<double>.filled(n + 1, 0);
+    final veriAraliklari = <(int, int)>[]; // yalnız veri satırları (ara toplam satırları GENEL'e girmez)
+    final kgSutunlari = [for (var i = 0; i < n; i++) if (kgSutunu[i]) 2 + i];
     var satir = 1;
     for (final cari in _carileriTamamla(cariler, cariGunleri.keys)) {
       final gunler = cariGunleri[cari.id];
       if (gunler == null || gunler.isEmpty) continue;
       final ara = List<double>.filled(n + 1, 0);
+      final ilk = satir;
       for (final g in gunler.keys.toList()..sort()) {
         final d = [...gunler[g]!, kgToplami(gunler[g]!)];
         _yaz(sheet, 0, satir, cari.tamAd);
         _yaz(sheet, 1, satir, _tarihYazi(g));
         for (var i = 0; i < d.length; i++) {
-          _yaz(sheet, 2 + i, satir, d[i]);
+          if (i == n && kgSutunlari.isNotEmpty) {
+            // TOPLAM (kg) = o satırdaki kg ürünlerinin toplamı (formül)
+            _formul.yaz(sheet, 2 + i, satir, 'SUM(${kgSutunlari.map((c) => ExcelFormul.hucre(c, satir)).join(',')})',
+                _y(d[i]), _toplamSayiStil);
+          } else {
+            _yaz(sheet, 2 + i, satir, d[i]);
+          }
           ara[i] += d[i];
           genel[i] += d[i];
         }
         satir++;
       }
+      veriAraliklari.add((ilk, satir - 1));
       if (gunler.length > 1) {
         _yaz(sheet, 0, satir, '${cari.tamAd} — toplam', _isimStil);
         for (var i = 0; i < ara.length; i++) {
-          _yaz(sheet, 2 + i, satir, ara[i], _isimStil);
+          _formul.yaz(sheet, 2 + i, satir, ExcelFormul.toplaFormulu(2 + i, [(ilk, satir - 1)]), _y(ara[i]),
+              _araToplamSayiStil);
         }
         satir++;
       }
     }
     _yaz(sheet, 0, satir, 'GENEL TOPLAM', _toplamStil);
     for (var i = 0; i < genel.length; i++) {
-      _yaz(sheet, 2 + i, satir, genel[i], _toplamStil);
+      if (veriAraliklari.isEmpty) {
+        _yaz(sheet, 2 + i, satir, genel[i], _toplamStil);
+      } else {
+        _formul.yaz(sheet, 2 + i, satir, ExcelFormul.toplaFormulu(2 + i, veriAraliklari), _y(genel[i]),
+            _toplamSayiStil);
+      }
     }
   }
 
@@ -374,7 +434,11 @@ class ExcelExport {
       _yaz(sheet, 0, satir, 'GENEL TOPLAM', _toplamStil);
       for (var i = 1; i <= 9; i++) {
         if (i == 2) continue; // fiyat toplanmaz
-        _yaz(sheet, i, satir, toplam[i], _toplamStil);
+        if (satirlar.isEmpty) {
+          _yaz(sheet, i, satir, toplam[i], _toplamStil);
+        } else {
+          _formul.yaz(sheet, i, satir, ExcelFormul.toplaFormulu(i, [(1, satir - 1)]), _y(toplam[i]), _toplamSayiStil);
+        }
       }
       return await _kaydet(excel, 'Hesaplama_$ayAdi');
     } catch (e, st) {
@@ -426,7 +490,11 @@ class ExcelExport {
     _yaz(sheet, 0, satir, 'TOPLAM', _toplamStil);
     for (var i = 1; i <= 9; i++) {
       if (i == 3) continue; // fiyat toplanmaz
-      _yaz(sheet, i, satir, toplam[i], _toplamStil);
+      if (satirlar.isEmpty) {
+        _yaz(sheet, i, satir, toplam[i], _toplamStil);
+      } else {
+        _formul.yaz(sheet, i, satir, ExcelFormul.toplaFormulu(i, [(3, satir - 1)]), _y(toplam[i]), _toplamSayiStil);
+      }
     }
     return _kaydet(excel, 'Hakedis_$ayAdi');
   }
